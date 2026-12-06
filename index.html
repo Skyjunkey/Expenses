@@ -318,7 +318,8 @@ function render(){
 
   const incs=db.incomes.filter(i=>inCycle(i.date,c)).sort((a,b)=>b.date.localeCompare(a.date));
   const exps=db.expenses.filter(x=>inCycle(x.date,c));
-  const totalInc=incs.reduce((a,i)=>a+i.amount,0);
+  const totalInc=incs.filter(i=>!i.skip).reduce((a,i)=>a+i.amount,0);
+  const exclInc=incs.filter(i=>i.skip).reduce((a,i)=>a+i.amount,0);
   const totalExp=exps.reduce((a,x)=>a+x.amount,0);
   const rem=totalInc-totalExp;
   const byCard=exps.filter(x=>x.pay==='card');
@@ -372,9 +373,9 @@ function render(){
     if(orphan>0)catsEl.innerHTML+=`<div class="catwrap${openCats.has("__none")?' open':''}"><div class="cat" data-id="__none"><div class="top"><span class="name">ללא קטגוריה${arr("__none")}</span><span class="left">${fmt(orphan)}</span></div></div>`+detail("__none")+'</div>';
   }
 
-  document.getElementById('incomes').innerHTML=`<div class="cat" data-toggle-inc="1"><div class="top"><span class="name">סך הכנסות ${incOpen?'▴':'▾'}</span><span class="left ok">${fmt(totalInc)}</span></div></div>`+
+  document.getElementById('incomes').innerHTML=`<div class="cat" data-toggle-inc="1"><div class="top"><span class="name">סך הכנסות ${incOpen?'▴':'▾'}</span><span class="left ok">${fmt(totalInc)}</span></div>${exclInc>0?`<div class="sub"><span>לא כלול בחישוב</span><span>${fmt(exclInc)}</span></div>`:''}</div>`+
     (incOpen?(incs.length?incs.map(i=>
-    `<div class="item"><div class="m"><b>${esc(i.name||'הכנסה')}</b><small>${dm(i.date)}</small></div><span class="a ok">+${fmt(i.amount)}</span><button class="x" style="color:var(--primary)" data-edit-inc="${i.id}">✎</button><button class="x" data-del-inc="${i.id}">✕</button></div>`
+    `<div class="item"${i.skip?' style="opacity:.55"':''}><input type="checkbox" data-incl-inc="${i.id}" title="כלול בחישוב" style="width:20px;height:20px;flex:none"${i.skip?'':' checked'}><div class="m"><b>${esc(i.name||'הכנסה')}</b><small>${dm(i.date)}</small></div><span class="a ok">${i.skip?'':'+'}${fmt(i.amount)}</span><button class="x" style="color:var(--primary)" data-edit-inc="${i.id}">✎</button><button class="x" data-del-inc="${i.id}">✕</button></div>`
   ).join(''):'<div class="empty">אין הכנסות בחודש הזה</div>'):'');
 }
 
@@ -456,12 +457,13 @@ function incomeForm(editId){
     <label>סכום</label><input id="fa" type="text" inputmode="decimal" placeholder="0" value="${ex?ex.amount:''}">
     <label>מקור (משכורת, מתנה...)</label><input id="fn" type="text" value="${ex?esc(ex.name||''):''}">
     <label>תאריך</label><input id="fd" type="date" value="${def}">
+    <label style="display:flex;align-items:center;gap:8px;color:var(--text);font-size:15px;margin-top:14px"><input type="checkbox" id="fk" style="width:20px;height:20px"${ex&&ex.skip?'':' checked'}>כלול בחישוב</label>
     <button class="btn sec2" style="width:100%;margin-top:16px" id="fs">שמור</button>`);
   if(!ex)setTimeout(()=>$('fa').focus(),50);
   $('fs').onclick=()=>{
     const a=num($('fa').value);
     if(!(a>0)){$('fa').focus();return;}
-    const data={amount:a,name:$('fn').value.trim(),date:$('fd').value||today()};
+    const data={amount:a,name:$('fn').value.trim(),date:$('fd').value||today(),skip:!$('fk').checked};
     if(ex)Object.assign(ex,data);else db.incomes.push({id:uid(),...data});
     save();closeSheet();render();
   };
@@ -522,6 +524,7 @@ function catDetail(id){
 document.addEventListener('click',e=>{
   const t=e.target;
   if(t.dataset.delInc){const id=t.dataset.delInc;ask('למחוק הכנסה?',()=>{db.incomes=db.incomes.filter(i=>i.id!==id);save();render();});return;}
+  if(t.dataset.inclInc){const o=db.incomes.find(i=>i.id===t.dataset.inclInc);if(o){o.skip=!t.checked;save();render();}return;}
   if(t.dataset.editInc){incomeForm(t.dataset.editInc);return;}
   if(t.dataset.editExp){expenseForm(t.dataset.editExp);return;}
   if(t.dataset.delExp){const id=t.dataset.delExp;ask((db.expenses.find(i=>i.id===id)||{}).recurring?'למחוק את ההוצאה הקבועה מהחודש הזה בלבד? (להפסקה לצמיתות: עריכה ← ביטול סימון "הוצאה קבועה")':'למחוק הוצאה?',()=>{const e=db.expenses.find(i=>i.id===id);if(e&&e.recurring&&e.rid)db.skips.push({rid:e.rid,cyc:cycStartOf(e.date)});db.expenses=db.expenses.filter(i=>i.id!==id);save();render();});return;}
