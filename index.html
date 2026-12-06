@@ -390,6 +390,7 @@ function ask(msg,yes,label){const o=$('ask');$('askMsg').textContent=msg;o.query
   o.querySelector('.n').onclick=()=>o.classList.remove('on');}
 const today=()=>iso(new Date());
 
+const FOODS=['אושר עד','מכולת','יליסבקסי'];
 function expenseForm(editId,presetName){
   if(!db.cats.length){categoriesSheet();return;}
   const ex=editId?db.expenses.find(x=>x.id===editId):null;
@@ -403,7 +404,7 @@ function expenseForm(editId,presetName){
   const missingCard=ex&&ex.pay==='card'&&!db.cards.some(k=>k.id===ex.card)?`<option value="${ex.card}" selected>💳 כרטיס שנמחק</option>`:'';
   openSheet(`<h3>${ex?'עריכת הוצאה':'הוצאה חדשה'} <button class="x" onclick="closeSheet()">✕</button></h3>
     <label>סכום</label><input id="fa" type="text" inputmode="decimal" placeholder="0" value="${ex?ex.amount:''}">
-    <label>שם ההוצאה (לא חובה)</label><input id="fnm" type="text" value="${ex?esc(ex.note||''):''}">
+    <label>שם ההוצאה (לא חובה)</label><select id="fns" style="display:none">${['—',...FOODS,'אחר...'].map((o,i)=>`<option value="${i===0?'':i===FOODS.length+1?'__other':esc(o)}">${esc(o)}</option>`).join('')}</select><input id="fnm" type="text" value="${ex?esc(ex.note||''):''}">
     <label>קטגוריה</label><select id="fc">${db.cats.map(k=>`<option value="${k.id}"${sel(k.id,ex?ex.cat:pre)}>${esc(k.name)}</option>`).join('')}</select>
     <label>אמצעי תשלום</label><select id="fp"><option value="acct"${sel('acct',cur)}>🏦 מהחשבון</option>${db.cards.map(k=>`<option value="${k.id}"${sel(k.id,cur)}>💳 ${esc(cardLabel(k.id))}</option>`).join('')}${missingCard}</select>
     <label>תאריך</label><input id="fd" type="date" value="${def}">
@@ -416,6 +417,15 @@ function expenseForm(editId,presetName){
     </div>
     <button class="btn" style="width:100%;margin-top:16px" id="fs">שמור</button>`);
   if(!ex)setTimeout(()=>$('fa').focus(),50);
+  const foodUpd=()=>{
+    const food=(db.cats.find(k=>k.id===$('fc').value)||{name:''}).name.trim()==='אוכל';
+    const fs=$('fns'),fi=$('fnm');
+    fs.style.display=food?'block':'none';
+    fi.style.display=(!food||fs.value==='__other')?'block':'none';
+  };
+  const foodSet=()=>{const fs=$('fns');if(fs.value&&fs.value!=='__other')$('fnm').value=fs.value;else if(fs.value==='')$('fnm').value='';foodUpd();if(fs.value==='__other')$('fnm').focus();};
+  {const fs=$('fns'),v=$('fnm').value.trim();if(v&&FOODS.includes(v))fs.value=v;else if(v)fs.value='__other';}
+  $('fc').onchange=foodUpd;$('fns').onchange=foodSet;foodUpd();
   const upd=()=>{
     $('instbox').style.display=$('ft').value==='inst'?'block':'none';
     const a=num($('fa').value),n=parseInt($('fn2').value);
