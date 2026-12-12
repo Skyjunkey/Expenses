@@ -390,7 +390,7 @@ function ask(msg,yes,label){const o=$('ask');$('askMsg').textContent=msg;o.query
   o.querySelector('.n').onclick=()=>o.classList.remove('on');}
 const today=()=>iso(new Date());
 
-const FOODS=['אושר עד','מכולת','יליסבקסי'];
+const FOODS=['אושר עד','מכולת','יליסבקסי','ירקות'];
 function expenseForm(editId,presetName){
   if(!db.cats.length){categoriesSheet();return;}
   const ex=editId?db.expenses.find(x=>x.id===editId):null;
